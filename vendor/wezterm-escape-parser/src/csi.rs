@@ -2102,12 +2102,12 @@ impl<'a> CSIParser<'a> {
 
     fn decstbm(&mut self, params: &'a [CsiParam]) -> Result<CSI, ()> {
         match params {
-            [] => Ok(CSI::Cursor(Cursor::SetTopAndBottomMargins {
+            [] | [CsiParam::P(b';')] => Ok(CSI::Cursor(Cursor::SetTopAndBottomMargins {
                 top: OneBased::new(1),
                 bottom: OneBased::new(u32::max_value()),
             })),
-            [p] => Ok(self.advance_by(
-                1,
+            [p] | [p, CsiParam::P(b';')] => Ok(self.advance_by(
+                params.len(),
                 params,
                 CSI::Cursor(Cursor::SetTopAndBottomMargins {
                     top: OneBased::from_esc_param(p)?,

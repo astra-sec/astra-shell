@@ -1134,6 +1134,37 @@ mod tests {
     }
 
     #[test]
+    fn omitted_scroll_margins_restore_alternate_screen_scrolling() {
+        for (reset, top) in [
+            ("\x1b[r", 0),
+            ("\x1b[;r", 0),
+            ("\x1b[0;0r", 0),
+            ("\x1b[2r", 1),
+            ("\x1b[2;r", 1),
+        ] {
+            let mut engine = TerminalEngine::new(5, 24, 16, Box::new(std::io::sink())).unwrap();
+            engine.advance(b"\x1b[?1049htop\r\nsecond\r\nthird\r\nfourth\r\nfifth\x1b[1;3r");
+            engine.advance(reset.as_bytes());
+            // A line feed at the old bottom margin should move down without scrolling.
+            engine.advance(b"\x1b[3;1H\n\x1b[2Kafter");
+            let state = engine.semantic_viewport().unwrap();
+            assert_eq!(state.active_screen, ScreenKind::Alternate as i32);
+            let screen = state.alternate.unwrap();
+            assert_eq!(
+                (screen.scroll_margin_top, screen.scroll_margin_bottom),
+                (top, 5),
+                "{reset:?}"
+            );
+            let rows: Vec<_> = screen.included_rows.iter().map(row_text).collect();
+            assert_eq!(
+                rows,
+                ["top", "second", "third", "after", "fifth"],
+                "{reset:?}"
+            );
+        }
+    }
+
+    #[test]
     fn streaming_renderer_preserves_grid_and_cursor_across_tui_modes() {
         let mut remote = TerminalEngine::new(8, 40, 128, Box::new(std::io::sink())).unwrap();
         let mut display = TerminalEngine::new(8, 40, 128, Box::new(std::io::sink())).unwrap();
